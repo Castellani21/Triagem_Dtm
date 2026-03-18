@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Triagem de DTM</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --azul:#0D2B4E;
+  --azul-medio:#1A4172;
+  --azul-claro:#2B5FA6;
+  --laranja:#E8660A;
+  --laranja-claro:#F5803A;
+  --laranja-bg:#FEF0E7;
+  --bg:#F4F6FA;
+  --branco:#fff;
+  --borda:#D0DAE8;
+  --texto:#1a1a1a;
+  --muted:#5A6B7E;
+}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--texto);padding:0;min-height:100vh}
+.header{background:var(--azul);padding:1.5rem;text-align:center;border-bottom:4px solid var(--laranja)}
+.header h1{color:#fff;font-size:24px;font-weight:700;margin-bottom:4px}
+.header p{color:#a8c4e0;font-size:13px}
+.body{max-width:680px;margin:0 auto;padding:1.5rem 1rem 3rem}
+.section{background:var(--branco);border:1px solid var(--borda);border-radius:12px;padding:1.25rem;margin-bottom:1rem}
+.section-title{font-size:11px;font-weight:700;color:var(--azul-claro);text-transform:uppercase;letter-spacing:.08em;margin-bottom:1rem;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--borda)}
+.question{margin-bottom:1.1rem}
+.question:last-child{margin-bottom:0}
+.q-label{font-size:15px;color:var(--texto);margin-bottom:8px;display:block;line-height:1.5}
+.options{display:flex;flex-wrap:wrap;gap:8px}
+.opt{cursor:pointer}
+.opt input[type=radio]{display:none}
+.opt span{display:inline-block;padding:6px 14px;border-radius:20px;border:1.5px solid var(--borda);font-size:13px;color:var(--muted);background:#fff;transition:all .15s;user-select:none}
+.opt input[type=radio]:checked+span{background:var(--azul);border-color:var(--azul);color:#fff;font-weight:500}
+.opt:hover span{border-color:var(--azul-claro);color:var(--azul)}
+.slider-wrap{display:flex;align-items:center;gap:12px;margin-top:6px}
+.slider-wrap input[type=range]{flex:1;-webkit-appearance:none;height:6px;border-radius:3px;background:linear-gradient(to right,var(--laranja) 0%,var(--laranja) var(--pct,0%),var(--borda) var(--pct,0%),var(--borda) 100%);outline:none}
+.slider-wrap input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--azul);border:3px solid var(--laranja);cursor:pointer}
+.slider-val{font-size:15px;font-weight:700;min-width:28px;color:var(--azul);text-align:center}
+.scale-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+.loc-methods{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.loc-btn{flex:1;min-width:140px;padding:10px 14px;border-radius:8px;border:1.5px solid var(--borda);background:#fff;font-size:13px;font-weight:500;cursor:pointer;color:var(--muted);display:flex;align-items:center;gap:6px;justify-content:center;transition:all .15s}
+.loc-btn:hover{border-color:var(--azul-claro);color:var(--azul)}
+.loc-btn.active{background:var(--azul);border-color:var(--azul);color:#fff}
+.cep-row{display:flex;gap:8px}
+.cep-input{flex:1;padding:10px 14px;border-radius:8px;border:1.5px solid var(--borda);font-size:15px;color:var(--texto);letter-spacing:.05em}
+.cep-input:focus{outline:none;border-color:var(--azul-claro)}
+.cep-go{padding:10px 18px;border-radius:8px;border:none;background:var(--laranja);font-size:14px;font-weight:600;cursor:pointer;color:#fff;transition:background .15s}
+.cep-go:hover{background:var(--laranja-claro)}
+.loc-status{font-size:13px;margin-top:8px;padding:10px 12px;border-radius:8px;display:none;line-height:1.5}
+.loc-status.ok{background:#e8f4e8;color:#2a6b2a;display:block}
+.loc-status.err{background:#FCEBEB;color:#A32D2D;display:block}
+.loc-status.loading{background:#EEF3FB;color:var(--azul);display:block}
+.btn-calc{width:100%;padding:14px;border-radius:10px;border:none;background:var(--azul);font-size:16px;font-weight:600;cursor:pointer;color:#fff;margin-top:1rem;transition:background .15s}
+.btn-calc:hover{background:var(--azul-claro)}
+.result{display:none;border-radius:12px;padding:1.5rem;margin-top:1.5rem;border:2px solid}
+.result.baixo{background:#e8f4e8;border-color:#2a6b2a}
+.result.medio{background:var(--laranja-bg);border-color:var(--laranja)}
+.result.alto{background:#FCEBEB;border-color:#A32D2D}
+.result-badge{display:inline-block;padding:4px 14px;border-radius:20px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.result.baixo .result-badge{background:#2a6b2a;color:#fff}
+.result.medio .result-badge{background:var(--laranja);color:#fff}
+.result.alto .result-badge{background:#A32D2D;color:#fff}
+.result-title{font-size:22px;font-weight:700;margin-bottom:6px}
+.result.baixo .result-title{color:#1a4a1a}
+.result.medio .result-title{color:#7a3500}
+.result.alto .result-title{color:#6b1515}
+.result-desc{font-size:14px;margin-bottom:1rem;line-height:1.6}
+.result.baixo .result-desc{color:#2a5a2a}
+.result.medio .result-desc{color:#7a3500}
+.result.alto .result-desc{color:#6b1515}
+.result-rec{font-size:13px;padding:10px 14px;border-radius:8px;background:rgba(255,255,255,.65);line-height:1.6;margin-bottom:1rem}
+.result.baixo .result-rec{color:#27500A}
+.result.medio .result-rec{color:#633806}
+.result.alto .result-rec{color:#501313}
+.score-bar-wrap{margin-bottom:1.25rem}
+.score-bar-bg{height:10px;border-radius:5px;background:rgba(0,0,0,.1);overflow:hidden}
+.score-bar-fill{height:100%;border-radius:5px;transition:width .7s ease}
+.score-label{font-size:12px;color:var(--muted);margin-top:4px;text-align:right}
+.enc-box{background:var(--azul);border-radius:12px;padding:1.25rem;margin-top:1rem}
+.enc-title{font-size:14px;font-weight:700;color:#fff;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.enc-subtitle{font-size:12px;color:#a8c4e0;margin-bottom:14px}
+.map-btns{display:flex;flex-direction:column;gap:10px}
+.map-btn{display:flex;align-items:center;gap:12px;padding:14px;border-radius:10px;background:#fff;font-size:14px;cursor:pointer;color:var(--texto);text-decoration:none;transition:all .15s;border:2px solid transparent}
+.map-btn:hover{border-color:var(--laranja);transform:translateY(-1px)}
+.map-btn .icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.map-btn.ubs .icon{background:#e8f4e8}
+.map-btn.ceo .icon{background:var(--laranja-bg)}
+.map-btn .info{flex:1}
+.map-btn .info .label{font-size:14px;font-weight:700;color:var(--azul)}
+.map-btn .info .desc{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+.map-btn .arrow{font-size:18px;color:var(--laranja);font-weight:700}
+.no-loc{background:rgba(255,255,255,.12);border-radius:8px;padding:12px 14px;font-size:13px;color:#c8ddf0;line-height:1.6}
+.reset-btn{display:block;margin:14px auto 0;font-size:13px;color:var(--muted);background:none;border:none;cursor:pointer;text-decoration:underline}
+footer{text-align:center;font-size:12px;color:var(--muted);margin-top:2rem;padding-bottom:1rem}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🦷 Triagem de DTM</h1>
+  <p>Disfunção Temporomandibular — Projeto PAES - USCS</p>
+</div>
+
+<div class="body">
+
+  <div class="section">
+    <div class="section-title">Dor e desconforto</div>
+    <div class="question">
+      <label class="q-label">1. Você sente dor na região da mandíbula, têmporas ou ouvido?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q1" value="0"><span>Nunca</span></label>
+        <label class="opt"><input type="radio" name="q1" value="1"><span>Raramente</span></label>
+        <label class="opt"><input type="radio" name="q1" value="2"><span>Às vezes</span></label>
+        <label class="opt"><input type="radio" name="q1" value="3"><span>Frequentemente</span></label>
+        <label class="opt"><input type="radio" name="q1" value="4"><span>Sempre</span></label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q-label">2. A dor piora ao mastigar, bocejar ou abrir a boca?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q2" value="0"><span>Não</span></label>
+        <label class="opt"><input type="radio" name="q2" value="2"><span>Às vezes</span></label>
+        <label class="opt"><input type="radio" name="q2" value="4"><span>Sim, sempre</span></label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q-label">3. Intensidade média da dor (0 = sem dor / 10 = insuportável)</label>
+      <div class="slider-wrap">
+        <input type="range" min="0" max="10" value="0" id="q3" step="1" oninput="updateSlider(this)">
+        <span class="slider-val" id="q3v">0</span>
+      </div>
+      <div class="scale-labels"><span>Sem dor</span><span>Moderada</span><span>Insuportável</span></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Ruídos e limitação de abertura</div>
+    <div class="question">
+      <label class="q-label">4. Você ouve estalos ou crepitação na articulação da mandíbula?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q4" value="0"><span>Nunca</span></label>
+        <label class="opt"><input type="radio" name="q4" value="1"><span>Raramente</span></label>
+        <label class="opt"><input type="radio" name="q4" value="2"><span>Com frequência</span></label>
+        <label class="opt"><input type="radio" name="q4" value="3"><span>Sempre</span></label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q-label">5. Você já sentiu a mandíbula travada (dificuldade de abrir ou fechar)?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q5" value="0"><span>Nunca</span></label>
+        <label class="opt"><input type="radio" name="q5" value="2"><span>Uma vez</span></label>
+        <label class="opt"><input type="radio" name="q5" value="4"><span>Mais de uma vez</span></label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q-label">6. Você sente dificuldade para abrir a boca completamente?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q6" value="0"><span>Não</span></label>
+        <label class="opt"><input type="radio" name="q6" value="2"><span>Leve dificuldade</span></label>
+        <label class="opt"><input type="radio" name="q6" value="3"><span>Dificuldade moderada</span></label>
+        <label class="opt"><input type="radio" name="q6" value="4"><span>Muita dificuldade</span></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Hábitos e fatores associados</div>
+    <div class="question">
+      <label class="q-label">7. Você range ou aperta os dentes (durante o dia ou à noite)?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q7" value="0"><span>Não</span></label>
+        <label class="opt"><input type="radio" name="q7" value="2"><span>Às vezes</span></label>
+        <label class="opt"><input type="radio" name="q7" value="3"><span>Com frequência</span></label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q-label">8. Você sente dores de cabeça frequentes (especialmente ao acordar)?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q8" value="0"><span>Nunca</span></label>
+        <label class="opt"><input type="radio" name="q8" value="1"><span>Raramente</span></label>
+        <label class="opt"><input type="radio" name="q8" value="2"><span>Às vezes</span></label>
+        <label class="opt"><input type="radio" name="q8" value="3"><span>Frequentemente</span></label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q-label">9. Você sente tensão, estresse ou ansiedade com frequência?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q9" value="0"><span>Não</span></label>
+        <label class="opt"><input type="radio" name="q9" value="1"><span>Às vezes</span></label>
+        <label class="opt"><input type="radio" name="q9" value="2"><span>Frequentemente</span></label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="q-label">10. Você já recebeu diagnóstico ou tratamento para DTM anteriormente?</label>
+      <div class="options">
+        <label class="opt"><input type="radio" name="q10" value="0"><span>Não</span></label>
+        <label class="opt"><input type="radio" name="q10" value="2"><span>Sim, no passado</span></label>
+        <label class="opt"><input type="radio" name="q10" value="3"><span>Sim, em tratamento</span></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCALIZAÇÃO -->
+  <div class="section">
+    <div class="section-title">Sua localização</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5">
+      Se o resultado indicar risco médio ou alto, usaremos sua localização para encontrar a UBS e o CEO mais próximos na sua cidade.
+    </p>
+    <div class="loc-methods">
+      <button class="loc-btn" id="btn-gps" onclick="usarGPS()">📍 Usar minha localização</button>
+      <button class="loc-btn" id="btn-cep-toggle" onclick="toggleCEP()">🔍 Digitar CEP</button>
+    </div>
+    <div id="cep-area" style="display:none;margin-bottom:4px">
+      <div class="cep-row">
+        <input class="cep-input" type="text" id="cep-input" placeholder="00000-000" maxlength="9"
+          oninput="mascaraCEP(this)" onkeydown="if(event.key==='Enter')buscarCEP()">
+        <button class="cep-go" onclick="buscarCEP()">Buscar</button>
+      </div>
+    </div>
+    <div class="loc-status" id="loc-status"></div>
+  </div>
+
+  <button class="btn-calc" onclick="calcular()">Calcular risco →</button>
+
+  <!-- RESULTADO -->
+  <div class="result" id="resultado">
+    <div class="result-badge" id="res-badge"></div>
+    <div class="result-title" id="res-titulo"></div>
+    <div class="result-desc" id="res-desc"></div>
+    <div class="result-rec" id="res-rec"></div>
+    <div class="score-bar-wrap">
+      <div class="score-bar-bg"><div class="score-bar-fill" id="res-bar"></div></div>
+      <div class="score-label" id="res-score"></div>
+    </div>
+    <div class="enc-box" id="enc-box" style="display:none">
+      <div class="enc-title">🏥 Unidades de saúde próximas a você</div>
+      <div class="enc-subtitle" id="enc-subtitle"></div>
+      <div class="map-btns" id="map-btns"></div>
+    </div>
+    <button class="reset-btn" onclick="resetar()">Preencher novamente</button>
+  </div>
+
+</div>
+
+<footer>Formulário de triagem clínica — Projeto PAES · USCS<br><strong>Criado por: Milena Borges dos Santos — Odontologia</strong></footer>
+
+<script>
+var userLat=null, userLng=null, userCidade='', userBairro='', userUF='';
+
+function updateSlider(el){
+  var v=el.value;
+  document.getElementById('q3v').textContent=v;
+  el.style.setProperty('--pct',(v/10*100)+'%');
+}
+
+function mascaraCEP(el){
+  var v=el.value.replace(/\D/g,'');
+  if(v.length>5) v=v.slice(0,5)+'-'+v.slice(5,8);
+  el.value=v;
+}
+
+function setStatus(tipo,msg){
+  var el=document.getElementById('loc-status');
+  el.className='loc-status'+(tipo?' '+tipo:'');
+  el.textContent=msg;
+  el.style.display=msg?'block':'none';
+}
+
+function toggleCEP(){
+  var area=document.getElementById('cep-area');
+  var open=area.style.display==='none';
+  area.style.display=open?'block':'none';
+  document.getElementById('btn-cep-toggle').classList.toggle('active',open);
+  document.getElementById('btn-gps').classList.remove('active');
+  if(!open){
+    setStatus('','');
+    userCidade=''; userBairro=''; userUF='';
+    userLat=null; userLng=null;
+  }
+}
+
+function buscarCEP(){
+  var raw=document.getElementById('cep-input').value.replace(/\D/g,'');
+  if(raw.length!==8){setStatus('err','CEP inválido. Digite os 8 números.');return;}
+  setStatus('loading','Buscando endereço...');
+  fetch('https://viacep.com.br/ws/'+raw+'/json/')
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(d.erro){setStatus('err','CEP não encontrado. Verifique e tente novamente.');return;}
+      userCidade=d.localidade||'';
+      userBairro=d.bairro||'';
+      userUF=d.uf||'';
+      userLat=null; userLng=null;
+      var local=userBairro?userBairro+', '+userCidade+' - '+userUF:userCidade+' - '+userUF;
+      setStatus('ok','✓ Localização: '+local);
+      document.getElementById('btn-cep-toggle').classList.add('active');
+    })
+    .catch(function(){
+      setStatus('err','Erro ao buscar CEP. Verifique sua conexão com a internet.');
+    });
+}
+
+function usarGPS(){
+  if(!navigator.geolocation){setStatus('err','Navegador não suporta GPS. Use o CEP.');return;}
+  document.getElementById('btn-gps').classList.add('active');
+  document.getElementById('btn-cep-toggle').classList.remove('active');
+  document.getElementById('cep-area').style.display='none';
+  userCidade=''; userBairro=''; userUF='';
+  setStatus('loading','Obtendo sua localização...');
+  navigator.geolocation.getCurrentPosition(function(pos){
+    userLat=pos.coords.latitude;
+    userLng=pos.coords.longitude;
+    setStatus('ok','✓ Localização obtida com sucesso!');
+  },function(){
+    document.getElementById('btn-gps').classList.remove('active');
+    setStatus('err','Não foi possível obter a localização. Use o CEP.');
+  });
+}
+
+function calcular(){
+  var total=0;
+  var qs=['q1','q2','q4','q5','q6','q7','q8','q9','q10'];
+  for(var i=0;i<qs.length;i++){
+    var sel=document.querySelector('input[name='+qs[i]+']:checked');
+    if(!sel){alert('Por favor, responda todas as perguntas antes de calcular.');return;}
+    total+=parseInt(sel.value);
+  }
+  total+=Math.round(parseInt(document.getElementById('q3').value)*0.6);
+  var max=35, pct=Math.min(Math.round((total/max)*100),100);
+
+  var nivel,titulo,subtitulo,desc,rec,barColor;
+  if(pct<=35){
+    nivel='baixo';titulo='Risco Baixo';subtitulo='Sem indicativos significativos';
+    desc='As respostas indicam poucos ou nenhum sinal significativo de DTM no momento.';
+    rec='Mantenha hábitos saudáveis, evite apertamento dentário e retorne caso os sintomas surjam ou piorem.';
+    barColor='#2a6b2a';
+  } else if(pct<=65){
+    nivel='medio';titulo='Risco Médio';subtitulo='Atenção recomendada';
+    desc='Há sinais e sintomas compatíveis com DTM em grau moderado que merecem avaliação profissional.';
+    rec='Procure a UBS mais próxima, agende consulta com o dentista e solicite encaminhamento ao CEO.';
+    barColor='#E8660A';
+  } else {
+    nivel='alto';titulo='Risco Alto';subtitulo='Procure atendimento com urgência';
+    desc='As respostas indicam sintomas intensos e/ou múltiplos sinais de DTM com impacto significativo na qualidade de vida.';
+    rec='Dirija-se à UBS mais próxima e solicite encaminhamento urgente ao CEO para avaliação especializada em DTM.';
+    barColor='#A32D2D';
+  }
+
+  var res=document.getElementById('resultado');
+  res.className='result '+nivel;
+  document.getElementById('res-badge').textContent=titulo;
+  document.getElementById('res-titulo').textContent=subtitulo;
+  document.getElementById('res-desc').textContent=desc;
+  document.getElementById('res-rec').textContent=rec;
+  document.getElementById('res-bar').style.width=pct+'%';
+  document.getElementById('res-bar').style.background=barColor;
+  document.getElementById('res-score').textContent='Pontuação: '+total+' / '+max+' ('+pct+'%)';
+  res.style.display='block';
+
+  if(nivel==='medio'||nivel==='alto') mostrarEncaminhamento();
+  else document.getElementById('enc-box').style.display='none';
+
+  res.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function mostrarEncaminhamento(){
+  var box=document.getElementById('enc-box');
+  box.style.display='block';
+  var btns=document.getElementById('map-btns');
+  var sub=document.getElementById('enc-subtitle');
+
+  var ubsUrl, ceoUrl, localLabel;
+
+  if(userLat && userLng){
+    // GPS: busca por proximidade via coordenadas
+    var coord=userLat+','+userLng;
+    ubsUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Unidade B\u00e1sica de Sa\u00fade')+'&ll='+coord;
+    ceoUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Centro de Especialidades Odontol\u00f3gicas')+'&ll='+coord;
+    localLabel='Resultados ordenados pela proximidade da sua localiza\u00e7\u00e3o.';
+
+  } else if(userCidade){
+    var regiao = userCidade+', '+userUF+', Brasil';
+    var ubsQ = encodeURIComponent('Unidade B\u00e1sica de Sa\u00fade '+regiao);
+    var ceoQ = encodeURIComponent('Centro de Especialidades Odontol\u00f3gicas '+regiao);
+
+    ubsUrl='https://www.google.com/maps/search/?api=1&query='+ubsQ;
+    ceoUrl='https://www.google.com/maps/search/?api=1&query='+ceoQ;
+
+    localLabel='Mostrando resultados em: '+userCidade+' - '+userUF+'.';
+
+  } else {
+    btns.innerHTML='<div class="no-loc">⚠️ Localização não informada. Volte acima, use o GPS ou informe seu CEP para ver as unidades de saúde mais próximas.</div>';
+    sub.textContent='';
+    return;
+  }
+
+  sub.textContent=localLabel;
+
+  btns.innerHTML=
+    '<a class="map-btn ubs" href="'+ubsUrl+'" target="_blank">'+
+      '<div class="icon">🏥</div>'+
+      '<div class="info">'+
+        '<div class="label">UBS — Unidade Básica de Saúde</div>'+
+        '<div class="desc">Agende consulta com o dentista e solicite encaminhamento ao CEO</div>'+
+      '</div>'+
+      '<div class="arrow">→</div>'+
+    '</a>'+
+    '<a class="map-btn ceo" href="'+ceoUrl+'" target="_blank">'+
+      '<div class="icon">🦷</div>'+
+      '<div class="info">'+
+        '<div class="label">CEO — Centro de Especialidades Odontológicas</div>'+
+        '<div class="desc">Atendimento especializado em DTM após encaminhamento da UBS</div>'+
+      '</div>'+
+      '<div class="arrow">→</div>'+
+    '</a>';
+}
+
+function resetar(){
+  document.querySelectorAll('input[type=radio]').forEach(function(r){r.checked=false;});
+  var sl=document.getElementById('q3');
+  sl.value=0; sl.style.setProperty('--pct','0%');
+  document.getElementById('q3v').textContent='0';
+  document.getElementById('resultado').style.display='none';
+  document.getElementById('btn-gps').classList.remove('active');
+  document.getElementById('btn-cep-toggle').classList.remove('active');
+  document.getElementById('cep-area').style.display='none';
+  document.getElementById('cep-input').value='';
+  setStatus('','');
+  userLat=null; userLng=null; userCidade=''; userBairro=''; userUF='';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+QRCode.toCanvas(document.getElementById('qrcode'), "Projeto DTM - USCS", function (error) {
+  if (error) console.error(error);
+});
+</script>
+</body>
+</html>
